@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  # A hand-run, so a branch can be checked without a push that changes it. GitHub offers the button
+  # once this file is on the default branch, and the branch it runs is chosen when it is started.
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "examples/**"
+      - "docs/**"
+      - "lab/**"
+      - "rc.d/**"
+      - "jailbroker.conf"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".rustfmt.toml"
+      - ".github/workflows/ci.yaml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "examples/**"
+      - "docs/**"
+      - "lab/**"
+      - "rc.d/**"
+      - "jailbroker.conf"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".rustfmt.toml"
+      - ".github/workflows/ci.yaml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The daemon is FreeBSD-only: it calls FreeBSD syscalls directly (Capsicum rights, `xucred`,
+  # `KERN_PROC_PID`, `jail(8)`/`mount(8)` argument vectors) with no `cfg(target_os)` gate anywhere,
+  # so there is no other runner it can be built on. The suite is the unit and protocol tests, which
+  # need no root and no jail: `lab/acceptance.sh` is the battery that does, and it needs a live
+  # daemon installed as root, which a runner does not have. The shell and C files an operator
+  # installs are checked here for syntax instead — they are the files a push here can break without
+  # touching Rust at all.
+  #
+  # The VM needs this much memory: at 4096 the run is killed while rustup is still installing, before
+  # it compiles anything, and the job fails with no output but a SIGKILL.
+  freebsd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Build, lint and test on FreeBSD
+        uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          mem: 8192
+          prepare: |
+            pkg install -y curl ca_root_nss
+            # `.rustfmt.toml` needs nightly options, so nightly is installed first and stays out of
+            # the way of the default stable toolchain.
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup.sh
+            sh /tmp/rustup.sh -y --profile minimal --default-toolchain stable --component clippy
+            . "$HOME/.cargo/env"
+            rustup toolchain install nightly --profile minimal --component rustfmt
+          run: |
+            . "$HOME/.cargo/env"
+            sh -n lab/acceptance.sh rc.d/jailbroker
+            cc -fsyntax-only lab/procprobe.c
+            cc -fsyntax-only -I/usr/include lab/capprobe.c -lnv -lcasper -lcap_pwd -lcap_sysctl 2>/dev/null \
+              || cc -fsyntax-only lab/capprobe.c
+            cargo +nightly fmt --check
+            cargo clippy --locked --all-targets -- -D warnings
+            RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --document-private-items
+            cargo test --locked

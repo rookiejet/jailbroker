@@ -1,0 +1,27 @@
+[package]
+name = "jailbroker"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Runs a command in a FreeBSD jail for an unprivileged client over a unix socket"
+license = "ISC"
+repository = "https://github.com/rookiejet/jailbroker"
+publish = false
+
+[[bin]]
+name = "jailbrokerd"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "deny"
+
+[lints.clippy]
+all = "warn"
+unwrap_used = "warn"
+expect_used = "warn"

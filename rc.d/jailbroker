@@ -1,0 +1,51 @@
+#!/bin/sh
+#
+# jailbroker: the privileged broker that runs a command in a FreeBSD jail for a client on a UNIX
+# socket.
+#
+# The daemon needs root because it creates jails and mounts into them. Everything it creates is
+# stored under the root prefix in its configuration. At startup it first clears that prefix, so a
+# daemon that was killed restarts with an empty prefix.
+#
+# Add to /etc/rc.conf to start it at boot:
+#
+#	jailbroker_enable="YES"
+#
+# Optional:
+#
+#	jailbroker_config="/usr/local/etc/jailbroker.conf"
+#	jailbrokerd="/usr/local/sbin/jailbrokerd"
+
+# PROVIDE: jailbroker
+# REQUIRE: NETWORKING
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="jailbroker"
+rcvar="${name}_enable"
+
+load_rc_config "${name}"
+
+: "${jailbroker_enable:="NO"}"
+: "${jailbroker_config:="/usr/local/etc/jailbroker.conf"}"
+: "${jailbrokerd:="/usr/local/sbin/jailbrokerd"}"
+
+procname="${jailbrokerd}"
+
+# daemon(8) provides two things this script needs and rc.subr does not. First, it removes the
+# daemon from the boot process tree and its terminal. Second, it sends the daemon's
+# one-line-per-event log to syslog (`-S`). The log must go there because nothing persistent may
+# live under the root prefix. It supervises in the foreground. The start function therefore
+# backgrounds it. No pidfile is written, because that would file the supervisor's pid under a
+# script that finds the daemon by `procname`. A stop kills the daemon, and the supervisor exits
+# with it.
+start_cmd="${name}_start"
+
+jailbroker_start()
+{
+	echo "Starting ${name}."
+	/usr/sbin/daemon -S -T "${name}" "${jailbrokerd}" --config "${jailbroker_config}" &
+}
+
+run_rc_command "$1"
