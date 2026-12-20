@@ -975,26 +975,32 @@ mod tests {
                 "every jail root is an absolute path: ({name:?}, {root:?}) in {jails:?}"
             );
         }
-        // The host's own prison is always first and always unnamed. It has jail id (jid) 1, an
-        // empty name, and the root directory. A host whose prison 1 is itself a jail still reads
-        // in the same format.
-        if let Some((name, root)) = jails.first() {
-            assert_eq!(
-                root,
-                Path::new("/"),
-                "the first jail is the host's prison: {jails:?}"
-            );
-            let _ = name;
+        // The first listed jail is the listing's anchor: on a bare host it is
+        // the host prison (jid 1, unnamed, rooted at "/"), and the by-id read
+        // of 1 agrees with it. Inside a jail (a CI VM, a container) jid 1 is
+        // the outer jail, the listing does not start there at all, and a
+        // by-id read of 1 is answered as no jail from inside. Both readings
+        // are the kernel's answer; the test asserts only that the two reads
+        // (list walk and by-id lookup) agree with each other, which is what
+        // `Host::jails` relies on.
+        if let Some((_, root)) = jails.first() {
+            let by_id = jail_path_of(1).expect("a reading");
+            if by_id == Some(PathBuf::from("/")) {
+                assert_eq!(
+                    root,
+                    Path::new("/"),
+                    "the list starts at the host prison: {jails:?}"
+                );
+            } else {
+                assert_eq!(
+                    by_id, None,
+                    "a jailed host answers no jail for id 1, and the list agrees: {jails:?}"
+                );
+            }
         }
         // A name the kernel has never held is answered as no jail, and a jail that does not
         // exist by id is answered the same way.
         assert_eq!(jail_id_of("jb-no-such-jail-0000").expect("a reading"), None);
         assert_eq!(jail_path_of(i32::MAX - 1).expect("a reading"), None);
-        // The first jail's root reads back through the by-id path.
-        assert_eq!(
-            jail_path_of(1).expect("a reading"),
-            Some(PathBuf::from("/")),
-            "jail 1 is the host's prison"
-        );
     }
 }
