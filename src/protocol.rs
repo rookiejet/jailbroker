@@ -1,9 +1,9 @@
 //! The wire: one JSON object per line, requests in and events out.
 //!
 //! Newline-delimited JSON both ways. Output events are correlated by request id. Clients do not
-//! need a framing library for that, and humans can read a session by hand. Unknown fields are refused instead of
-//! ignored. A mistyped plan field dropped without notice would produce a session narrower or wider
-//! than the client requested.
+//! need a framing library for that, and humans can read a session by hand. Unknown fields are
+//! refused instead of ignored. A mistyped plan field dropped without notice would produce a session
+//! narrower or wider than the client requested.
 
 use serde::Serialize;
 use serde_json::Value;
@@ -203,8 +203,8 @@ impl Event {
     /// The line to write, newline included.
     pub(crate) fn line(&self) -> String {
         let mut line = serde_json::to_string(self).unwrap_or_else(|error| {
-            // Serialising the daemon's own event cannot fail unless a string holds something JSON cannot
-            // write, so this is a defect rather than a condition to handle.
+            // Serialising the daemon's own event cannot fail unless a string holds something JSON
+            // cannot write, so this is a defect rather than a condition to handle.
             format!(
                 "{{\"event\":\"error\",\"kind\":\"internal\",\"message\":\"cannot write an event: \
                  {error}\"}}"
@@ -287,8 +287,12 @@ mod tests {
     #[test]
     fn an_unknown_field_on_a_probe_or_a_cancel_is_refused() {
         let error = Request::parse(r#"{"v":1,"op":"probe","levles":[]}"#).unwrap_err();
-        assert!(error.message().contains("unknown field 'levles'"), "{error}");
-        let error = Request::parse(r#"{"v":1,"op":"cancel","id":"6f2c","force":true}"#).unwrap_err();
+        assert!(
+            error.message().contains("unknown field 'levles'"),
+            "{error}"
+        );
+        let error =
+            Request::parse(r#"{"v":1,"op":"cancel","id":"6f2c","force":true}"#).unwrap_err();
         assert!(error.message().contains("unknown field 'force'"), "{error}");
     }
 

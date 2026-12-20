@@ -10,7 +10,8 @@
 //! already resolves through a `nullfs` mount of the same directory is refused by the kernel
 //! (`EDEADLK`). Parity mounts are exactly that case, so the base is expanded into one mount
 //! per directory entry, with holes around every writable root. A `tmpfs` is a different file
-//! system. A mask does not need a hole in the base. One is inside a read-only mount, and masks cost one mount each.
+//! system. A mask does not need a hole in the base. One is inside a read-only mount, and masks cost
+//! one mount each.
 
 use std::path::{Path, PathBuf};
 
@@ -367,8 +368,8 @@ impl Prepared {
         };
         // The plan is refused whole when its own mounts leave the working directory out of the
         // jail's view, which happens when the base does not cover it (or a denial hole leaves it
-        // out), no writable root is it or above it, and no mask remount brings it back. Otherwise `jexec -d` would
-        // fail against an empty ancestor directory the tree made as a mount point.
+        // out), no writable root is it or above it, and no mask remount brings it back. Otherwise
+        // `jexec -d` would fail against an empty ancestor directory the tree made as a mount point.
         let remounted = prepared.masked_cwd().is_some_and(|back| back == cwd);
         let in_writable = prepared
             .writable
@@ -404,12 +405,10 @@ impl Prepared {
     fn in_base_view(base: &Path, cwd: &Path, policy: &Policy) -> bool {
         cwd == base
             || (cwd.starts_with(base)
-                && !policy
-                    .rules_below(base)
-                    .any(|rule| {
-                        rule.mode() == Mode::Denied
-                            && (cwd == rule.path() || cwd.starts_with(rule.path()))
-                    }))
+                && !policy.rules_below(base).any(|rule| {
+                    rule.mode() == Mode::Denied
+                        && (cwd == rule.path() || cwd.starts_with(rule.path()))
+                }))
     }
 
     /// The level this plan is for.
@@ -609,9 +608,10 @@ impl Prepared {
                     } else {
                         Mode::ReadOnly
                     };
-                    let grant = tree.resolve(&child).ok().map_or(Mode::Denied, |resolved| {
-                        self.policy.grant_any(&resolved)
-                    });
+                    let grant = tree
+                        .resolve(&child)
+                        .ok()
+                        .map_or(Mode::Denied, |resolved| self.policy.grant_any(&resolved));
                     if asked.within(grant) {
                         out.entries.push(Entry {
                             stage,
@@ -634,7 +634,8 @@ impl Prepared {
                 Node::Directory => {}
                 Node::Other => {
                     // A device or a socket cannot be brought in this way, and leaving it out
-                    // without saying so would be a hole the client cannot see. `/dev` is the jail's own.
+                    // without saying so would be a hole the client cannot see. `/dev` is the jail's
+                    // own.
                     out.clipped.push(child);
                     continue;
                 }
@@ -676,16 +677,15 @@ impl Prepared {
                     .writable
                     .iter()
                     .any(|root| resolved == *root || resolved.starts_with(root));
-                let effective_read_write = if grant == Mode::ReadWrite
-                    && (read_write || in_writable)
-                {
-                    true
-                } else if Mode::ReadOnly.within(grant) {
-                    false
-                } else {
-                    out.clipped.push(child);
-                    continue;
-                };
+                let effective_read_write =
+                    if grant == Mode::ReadWrite && (read_write || in_writable) {
+                        true
+                    } else if Mode::ReadOnly.within(grant) {
+                        false
+                    } else {
+                        out.clipped.push(child);
+                        continue;
+                    };
                 out.entries.push(Entry {
                     stage,
                     path: child,
@@ -762,14 +762,14 @@ impl Prepared {
     /// Whether a path has to be descended into rather than mounted whole.
     ///
     /// Descent is forced where holes have to be cut, and by rules below `path`. A path that is not
-    /// the host root may still have a writable root or a denied path below it, and both need cutting.
-    /// A read-write rule below it can force descent too.
-    /// Any of those has to be cut out of a read-only mount that would otherwise cover it. The caller
-    /// passes the mode the walk is asking for at `path`: read-only for the base, read-write inside
-    /// a writable root. A rule below `path` at a mode that ask may use does not force anything.
-    /// A read-write rule below a read-only base does. A read-only rule below a read-write root does.
-    /// A read-write rule below a read-write root is covered by the mount the root already makes.
-    /// Descending for it would multiply mounts the plan does not need.
+    /// the host root may still have a writable root or a denied path below it, and both need
+    /// cutting. A read-write rule below it can force descent too.
+    /// Any of those has to be cut out of a read-only mount that would otherwise cover it. The
+    /// caller passes the mode the walk is asking for at `path`: read-only for the base, read-write
+    /// inside a writable root. A rule below `path` at a mode that ask may use does not force
+    /// anything. A read-write rule below a read-only base does. A read-only rule below a read-write
+    /// root does. A read-write rule below a read-write root is covered by the mount the root
+    /// already makes. Descending for it would multiply mounts the plan does not need.
     fn needs_descent(&self, path: &Path, asked: Mode) -> bool {
         if path == Path::new("/") {
             return true;
@@ -897,7 +897,8 @@ pub(crate) enum Node {
         /// The link's own target, exactly as the host has it.
         target: PathBuf,
     },
-    /// Anything else, such as a device, a socket, or a FIFO. The expansion leaves it out and says so.
+    /// Anything else, such as a device, a socket, or a FIFO. The expansion leaves it out and says
+    /// so.
     Other,
 }
 
@@ -1828,14 +1829,18 @@ mod tests {
         let mut spec = workspace();
         spec.base = PathBuf::from("/usr/home/example/.zshrc");
         let error = prepare(&spec, &policy).unwrap_err();
-        assert!(error.message().contains("base") && error.message().contains("not a directory"), "{error}");
+        assert!(
+            error.message().contains("base") && error.message().contains("not a directory"),
+            "{error}"
+        );
 
         let mut spec = workspace();
         spec.writable = vec![PathBuf::from("/usr/home/example/.zshrc")];
         spec.cwd = PathBuf::from("/usr/home/example/src/meka");
         let error = prepare(&spec, &policy).unwrap_err();
         assert!(
-            error.message().contains("writable root") && error.message().contains("not a directory"),
+            error.message().contains("writable root")
+                && error.message().contains("not a directory"),
             "{error}"
         );
     }
@@ -1854,7 +1859,10 @@ mod tests {
         spec.base = PathBuf::from("/usr/src");
         spec.cwd = PathBuf::from("/usr/home/example/src/meka");
         let error = prepare(&spec, &policy).unwrap_err();
-        assert!(error.message().contains("not in the jail's view"), "{error}");
+        assert!(
+            error.message().contains("not in the jail's view"),
+            "{error}"
+        );
 
         // The same working directory inside a writable root is present, and admitted.
         let mut spec = workspace();

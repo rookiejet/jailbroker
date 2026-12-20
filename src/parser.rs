@@ -1,9 +1,10 @@
 //! The parser: the half of the daemon that talks to a client.
 //!
 //! It owns the listening socket and reads what a client sends. It refuses what a request may not
-//! contain, and turns the rest into messages for the doer. It is unprivileged and it is in capability mode: it
-//! can read and write the descriptors it was handed and nothing else, so a defect in the code that
-//! reads a client's bytes is not a defect in a process that can mount a file system.
+//! contain, and turns the rest into messages for the doer. It is unprivileged and it is in
+//! capability mode: it can read and write the descriptors it was handed and nothing else, so a
+//! defect in the code that reads a client's bytes is not a defect in a process that can mount a
+//! file system.
 //!
 //! The other direction is a relay. Only one thread may read the link. That thread reads it and
 //! routes each event to the connection it belongs to. A writer thread per connection writes what
@@ -155,8 +156,8 @@ impl Reader {
 
 /// Bind the socket and take ownership of it.
 ///
-/// The bind is also the single-instance lock. When a live daemon has bound the address, a second one
-/// fails here rather than sweeping the first one's mounts out from under it.
+/// The bind is also the single-instance lock. When a live daemon has bound the address, a second
+/// one fails here rather than sweeping the first one's mounts out from under it.
 pub(crate) fn bind(config: &Config, accounts: &SystemAccounts) -> Result<UnixListener> {
     let path = config.socket();
     if let Some(parent) = path.parent() {
@@ -394,10 +395,7 @@ impl Parser {
                                 spec.id
                             ),
                         );
-                        deliver(
-                            &reader.events,
-                            Some(Event::error(spec.id.clone(), &error)),
-                        );
+                        deliver(&reader.events, Some(Event::error(spec.id.clone(), &error)));
                         continue;
                     }
                     if let Err(error) = self.link.send(&Message::Run {

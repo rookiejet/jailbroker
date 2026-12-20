@@ -195,10 +195,7 @@ fn command_line(argv: &[String]) -> String {
         cut -= 1;
     }
     let kept = &line[..cut];
-    format!(
-        "{kept}... ({} more byte(s))",
-        line.len() - kept.len()
-    )
+    format!("{kept}... ({} more byte(s))", line.len() - kept.len())
 }
 
 /// One command this session is running.
@@ -370,13 +367,10 @@ impl Session {
                         format!("a request with id {id} is already running on this connection"),
                     ));
                 }
-                running.insert(
-                    id.to_string(),
-                    Running {
-                        pid: 0,
-                        canceled: Arc::clone(&canceled),
-                    },
-                );
+                running.insert(id.to_string(), Running {
+                    pid: 0,
+                    canceled: Arc::clone(&canceled),
+                });
                 Ok(canceled)
             }
             Err(_) => Err(internal("the running table is poisoned")),
@@ -387,13 +381,10 @@ impl Session {
     pub(crate) fn started(&self, id: &str, pid: i32, canceled: &Arc<AtomicBool>) {
         match self.running.lock() {
             Ok(mut running) => {
-                running.insert(
-                    id.to_string(),
-                    Running {
-                        pid,
-                        canceled: Arc::clone(canceled),
-                    },
-                );
+                running.insert(id.to_string(), Running {
+                    pid,
+                    canceled: Arc::clone(canceled),
+                });
             }
             Err(_) => log::warn(format!("{id}: the running table is poisoned")),
         }
@@ -666,8 +657,8 @@ impl Session {
     /// still has to give back as much as it can. The start-up sweep catches the rest.
     pub(crate) fn teardown(&self, ops: &dyn Ops) {
         self.release(ops);
-        // Never remove a tree that still has a mount on it: removing through the mount would descend
-        // into the host's own file system.
+        // Never remove a tree that still has a mount on it: removing through the mount would
+        // descend into the host's own file system.
         match ops.mounts_under(&self.root) {
             Ok(leftovers) if leftovers.is_empty() => {
                 if !ops.dry_run()
@@ -750,8 +741,8 @@ fn internal(message: &str) -> Error {
 ///
 /// A `nullfs` mount refuses a source that is the directory its target already resolves to
 /// (`EDEADLK`, `nullfs_mount`). A parity mount inside a covering `nullfs` is refused there,
-/// unless the entry's path is a host mount point of its own, because what it then mounts is the file
-/// system mounted there, a different vnode from the directory the covering mount shows.
+/// unless the entry's path is a host mount point of its own, because what it then mounts is the
+/// file system mounted there, a different vnode from the directory the covering mount shows.
 ///
 /// `made` carries what this call has mounted so far, which the table read before it does not have
 /// yet.

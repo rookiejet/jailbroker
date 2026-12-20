@@ -1,8 +1,8 @@
 //! The daemon's log, which goes to standard error and nowhere else.
 //!
 //! `daemon(8)` hands standard error to syslog for the process it supervises. This module writes
-//! there and does not open a log of its own. Nothing persistent may live under the root prefix, which
-//! the daemon clears at startup. Each line states the half of the daemon that wrote it. The
+//! there and does not open a log of its own. Nothing persistent may live under the root prefix,
+//! which the daemon clears at startup. Each line states the half of the daemon that wrote it. The
 //! daemon is two processes, and a syslog reader sees one stream.
 
 use std::{fmt::Display, io::Write, sync::OnceLock};

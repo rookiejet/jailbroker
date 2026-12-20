@@ -82,8 +82,8 @@ pub(crate) fn close_all_but(keep: &[RawFd]) -> Result<()> {
 ///
 /// The kernel's limit is wider than the rights alone. A set without `CAP_IOCTL` does not allow
 /// any `ioctl(2)` command on the descriptor. A set without `CAP_FCNTL` does not allow any
-/// `fcntl(2)` command either. This daemon builds neither kind of set. The parser reads, writes, ends connections,
-/// and asks a socket about its peer. It does nothing else with a descriptor.
+/// `fcntl(2)` command either. This daemon builds neither kind of set. The parser reads, writes,
+/// ends connections, and asks a socket about its peer. It does nothing else with a descriptor.
 #[allow(unsafe_code)]
 pub(crate) fn limit(fd: RawFd, rights: &[u64]) -> Result<Vec<&'static str>> {
     let set = Rights::of(rights);
@@ -381,8 +381,8 @@ mod tests {
         // The kernel's refusal flavor is a host property. It is independent of the limit.
         // Outcomes exclude each other: with `kern.trap_enotcap` set, the violation is a
         // fatal signal instead of `ENOTCAPABLE`. The attempt itself is then the assertion, and
-        // the child does not report an outcome afterward. Parent and child both read the tunable, because
-        // the parent must know which outcome to expect.
+        // the child does not report an outcome afterward. Parent and child both read the tunable,
+        // because the parent must know which outcome to expect.
         let trapping = trapping_enotcap();
         // SAFETY: fork(2) takes no arguments. The child touches descriptors it inherited and
         // nothing else.

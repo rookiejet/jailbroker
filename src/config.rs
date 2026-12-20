@@ -36,9 +36,9 @@ impl RootType {
 /// Whether a jail command has network access.
 ///
 /// A jail without an address has no network. Its routing table is empty. Name resolution fails,
-/// so a `git fetch` fails with an error about something else. `inherit` gives the command the host's
-/// own addresses and routes. The operator decides, because network access is a separate question
-/// from write access.
+/// so a `git fetch` fails with an error about something else. `inherit` gives the command the
+/// host's own addresses and routes. The operator decides, because network access is a separate
+/// question from write access.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Network {
     /// The jail uses the host's own addresses and routes.
@@ -243,10 +243,10 @@ impl Config {
     /// first when it does not exist yet. A first start with a directory-backed root needs that
     /// creation in any case.
     pub(crate) fn canonicalise_root(&mut self, dry_run: bool) -> Result<()> {
-        // A dry run does not create anything, root directory included. It resolves the longest existing
-        // prefix of the path and appends the rest. That agrees with the physical path whenever
-        // every component above the first missing one exists. That is the ordinary case, and the
-        // only case a dry run expands against.
+        // A dry run does not create anything, root directory included. It resolves the longest
+        // existing prefix of the path and appends the rest. That agrees with the physical path
+        // whenever every component above the first missing one exists. That is the ordinary case,
+        // and the only case a dry run expands against.
         if dry_run {
             self.root = physical_prefix(&self.root);
             return Ok(());

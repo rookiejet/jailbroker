@@ -343,9 +343,7 @@ impl Doer {
                     log::warn(format!("cancel {id}: {error}"));
                 }
             }
-            Err(error) => {
-                report_event(&self.link, session, Event::error(id.to_string(), &error))
-            }
+            Err(error) => report_event(&self.link, session, Event::error(id.to_string(), &error)),
         }
     }
 

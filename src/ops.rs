@@ -213,12 +213,12 @@ impl Host {
     /// A jail build makes hundreds of mounts; spelling each as a forked `/sbin/mount` bought
     /// nothing the kernel call does not do itself, and cost an exec per mount out of a threaded
     /// root process. The options are the kernel's own list: `fstype`, `fspath`, `from`, the
-    /// caller's reads, and `errmsg`. They are spelled the way the fallback in `mount(8)` spells them.
-    /// That is the array of alternating name and value iovec structures `nmount(2)` consumes. Every
-    /// option this daemon passes is a string. A string option's length includes its final NUL byte.
-    /// The kernel checks the last byte of every name and every value it reads as text.
-    /// That last byte is the NUL. A name's length extends to where its copy ends, so the length here
-    /// is the C string's, NUL included. The flags word contains the same bits `mount(8)` would
+    /// caller's reads, and `errmsg`. They are spelled the way the fallback in `mount(8)` spells
+    /// them. That is the array of alternating name and value iovec structures `nmount(2)` consumes.
+    /// Every option this daemon passes is a string. A string option's length includes its final NUL
+    /// byte. The kernel checks the last byte of every name and every value it reads as text.
+    /// That last byte is the NUL. A name's length extends to where its copy ends, so the length
+    /// here is the C string's, NUL included. The flags word contains the same bits `mount(8)` would
     /// put on the list, and the two agree.
     fn nmount(fstype: &str, target: &Path, options: &[MountOption<'_>], flags: u64) -> Result<()> {
         fn mount_error(what: &str, error: std::io::Error) -> Error {
@@ -408,8 +408,8 @@ impl Ops for Host {
                     format!("{} cannot be unmounted: it holds a NUL", target.display()),
                 )
             })?;
-        // SAFETY: `unmount(2)` reads one path that ends in a NUL byte and a flags word. The string is
-        // owned here for the call's duration, and `MNT_WAIT` is the ordinary unmount wait.
+        // SAFETY: `unmount(2)` reads one path that ends in a NUL byte and a flags word. The string
+        // is owned here for the call's duration, and `MNT_WAIT` is the ordinary unmount wait.
         #[allow(unsafe_code)]
         let code = unsafe { libc::unmount(target_c.as_ptr(), libc::MNT_WAIT) };
         if code != 0 {
@@ -460,29 +460,21 @@ impl Ops for Host {
             return Ok(());
         };
         let jid_parameter = format!("jid={jid}");
-        Self::run(
-            Kind::Jail,
-            "jail signal",
-            &[
-                std::ffi::OsStr::new("/usr/sbin/jail"),
-                std::ffi::OsStr::new("-m"),
-                std::ffi::OsStr::new(&jid_parameter),
-                std::ffi::OsStr::new("signal=9"),
-            ],
-        )
+        Self::run(Kind::Jail, "jail signal", &[
+            std::ffi::OsStr::new("/usr/sbin/jail"),
+            std::ffi::OsStr::new("-m"),
+            std::ffi::OsStr::new(&jid_parameter),
+            std::ffi::OsStr::new("signal=9"),
+        ])
         .map(|_| ())
     }
 
     fn remove_jail(&self, name: &str) -> Result<()> {
-        Self::run(
-            Kind::Jail,
-            "jail remove",
-            &[
-                std::ffi::OsStr::new("/usr/sbin/jail"),
-                std::ffi::OsStr::new("-r"),
-                std::ffi::OsStr::new(name),
-            ],
-        )
+        Self::run(Kind::Jail, "jail remove", &[
+            std::ffi::OsStr::new("/usr/sbin/jail"),
+            std::ffi::OsStr::new("-r"),
+            std::ffi::OsStr::new(name),
+        ])
         .map(|_| ())
     }
 
@@ -610,8 +602,8 @@ pub(crate) fn is_our_jail(root: &Path, jail_root: &Path) -> bool {
 /// The parameters that determine a jail's network.
 ///
 /// A jail that specifies no address has no network at all. Its routing table is empty, so name
-/// resolution fails, and a fetch fails with an error about something else. `inherit` is asked for rather
-/// than left out. It is asked for by both families, because the host's own reply for
+/// resolution fails, and a fetch fails with an error about something else. `inherit` is asked for
+/// rather than left out. It is asked for by both families, because the host's own reply for
 /// a name may be an address of either.
 fn network_parameters(network: Network) -> Vec<OsString> {
     match network {
@@ -627,8 +619,8 @@ fn network_parameters(network: Network) -> Vec<OsString> {
 ///
 /// This is the kernel's own field for it, the one `ps -o jid` and `procstat -j` read, and the
 /// kernel leaves it zero for a process in the caller's own prison: asked by a daemon that is not in
-/// a jail, zero means "in none." A dry run makes it too because it is only a read, and it is the same answer
-/// either way.
+/// a jail, zero means "in none." A dry run makes it too because it is only a read, and it is the
+/// same answer either way.
 #[allow(unsafe_code)]
 pub(crate) fn jail_of_pid(pid: i32) -> Result<Option<i32>> {
     let mut mib = [libc::CTL_KERN, libc::KERN_PROC, libc::KERN_PROC_PID, pid];
@@ -717,8 +709,8 @@ fn jail_id_of(name: &str) -> Result<Option<i32>> {
 
 /// The root directory of the jail with this id, when the kernel still has that jail.
 ///
-/// Asked of `jail_get` by jail id (jid) alone: the `jid` value specifies the jail to read, and `path` is the
-/// field read back. A missing jail is `ENOENT`, answered as no jail.
+/// Asked of `jail_get` by jail id (jid) alone: the `jid` value specifies the jail to read, and
+/// `path` is the field read back. A missing jail is `ENOENT`, answered as no jail.
 #[allow(unsafe_code)]
 fn jail_path_of(id: i32) -> Result<Option<PathBuf>> {
     let mut jid = id;
@@ -804,8 +796,8 @@ fn jail_list() -> Result<Vec<(String, PathBuf)>> {
         ];
         // SAFETY: `jail_get` reads `lastjid` as the id to start above and writes the next
         // jail's `name` and `path` into the buffers sized for them, each ending in a NUL byte. Each
-        // pointer is owned here for the call's duration. The returned jail id (jid) is the walk's next
-        // starting point, so a jail created mid-walk is simply not in this answer.
+        // pointer is owned here for the call's duration. The returned jail id (jid) is the walk's
+        // next starting point, so a jail created mid-walk is simply not in this answer.
         let code = unsafe { libc::jail_get(iovecs.as_mut_ptr(), iovecs.len() as libc::c_uint, 0) };
         if code < 0 {
             let error = std::io::Error::last_os_error();
@@ -895,8 +887,8 @@ mod tests {
     fn the_mount_table_is_read_from_the_kernel() {
         // The host's own table is read the way `Host::mount_table` reads it. The rows are the
         // kernel's. The fields are what the kernel wrote. A mount point with a space in it is
-        // read intact. The old `mount -p` split truncated that case without saying so. The test runs
-        // unprivileged, but the read does not need privilege.
+        // read intact. The old `mount -p` split truncated that case without saying so. The test
+        // runs unprivileged, but the read does not need privilege.
         let rows = mount_table().expect("the live mount table reads");
         assert!(!rows.is_empty(), "a host has at least its root mount");
         assert!(
@@ -974,8 +966,8 @@ mod tests {
         // Every jail the kernel lists is read the way `Host::jails` reads it. The names and roots
         // are the kernel's. The walk ends where the kernel ends it. A jail still holding a
         // process reads back with the root it was created with. The test runs unprivileged, but
-        // the read does not need privilege. A host with no jail at all is answered empty rather than
-        // refused, which is the walk's `ENOENT` at the first step.
+        // the read does not need privilege. A host with no jail at all is answered empty rather
+        // than refused, which is the walk's `ENOENT` at the first step.
         let jails = jail_list().expect("the live jail list reads");
         for (name, root) in &jails {
             assert!(
