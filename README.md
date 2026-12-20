@@ -24,7 +24,7 @@ Those are deployment rather than software. A broker provides more:
 ## How
 
 - **A jail per plan, built from the host's filesystem.** The client sends a level and a mount
-  plan. The daemon assembles the jail from `nullfs` mounts at parity paths. There is no template.
+  plan. The daemon assembles the jail from `nullfs` mounts at parity paths. The host's own tree is the template.
 - **The daemon mounts.** The client specifies what is mounted. The host's own view is untouched.
   Commands inside the jail cannot mount. `allow.mount` stays off.
 - **A plan is applied whole or refused.** The daemon checks the plan before creating anything.
@@ -45,6 +45,26 @@ Those are deployment rather than software. A broker provides more:
   session is retained during inactivity.
 
 ## Usage
+
+From a release, on FreeBSD 14 or 15:
+
+```sh
+fetch https://github.com/rookiejet/jailbroker/releases/download/1.0.0/jailbroker-1.0.0-amd64.pkg
+sha256 -c SHA256SUMS   # verify the asset against the release checksums
+pkg add jailbroker-1.0.0-amd64.pkg
+pw groupmod jailbroker -m <each operator> # membership is the whole authorization model
+cp /usr/local/etc/jailbroker.conf.sample /usr/local/etc/jailbroker.conf  # then edit the policy
+service jailbroker onestart
+```
+
+The amd64 package is built for the FreeBSD 14 ABI and installs on 14 and 15.
+The aarch64 package targets the FreeBSD 15 ABI. GitHub attests the build
+provenance of every release asset. Verify one with
+`gh attestation verify <asset> --repo rookiejet/jailbroker`. The signed
+`1.0.0` tag is the release's root of trust: `git tag -v 1.0.0` checks it
+against the maintainer key published on the `rookiejet` GitHub account.
+
+From source:
 
 ```sh
 cargo build --release                         # target/release/jailbrokerd

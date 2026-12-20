@@ -61,3 +61,11 @@ canonicalising
 ungranted
 nonblocking
 reparented
+rustfmt
+clippy
+monday
+Dependabot
+Dependabot's
+Mazin
+Fadl
+plist
