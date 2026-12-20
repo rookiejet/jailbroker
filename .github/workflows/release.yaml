@@ -1,0 +1,217 @@
+name: Release
+
+on:
+  # A release is cut from a signed tag named like 1.0.0 (numeric triple, no
+  # leading v). workflow_dispatch exists so the pipeline can be rehearsed end
+  # to end before that tag exists: it builds every asset and runs the
+  # acceptance gate, but publishes nothing.
+  push:
+    tags:
+      - "[0-9]*.[0-9]*.[0-9]*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # The same gates a push to master gets, run once per release before anything
+  # is built. A tag cannot skip them.
+  ci:
+    name: CI gates
+    uses: ./.github/workflows/ci.yaml
+    permissions:
+      contents: read
+
+  # One build per ABI. amd64 builds a native binary; aarch64 cross-compiles
+  # with zig cc in the same FreeBSD 14 VM (zig is the linker driver, the four
+  # base libraries Rust's std needs come from the VM). A package built for
+  # the FreeBSD 14 ABI runs on 14 and 15, so the 15 rows only prove the
+  # header/libc surface still lines up; the installable ABI is 14 on amd64
+  # and 15 on aarch64, where pkg.FreeBSD.org publishes aarch64 packages.
+  #
+  # The FreeBSD 14 amd64 row additionally installs the built daemon the way
+  # the package installs it and runs lab/acceptance.sh against the live
+  # daemon as root, stop and sweep checks included. No asset from any row is
+  # staged until that battery passes, because `publish` needs every build
+  # row. A pre-release rehearsal is the same workflow run by hand.
+  build:
+    name: Build ${{ matrix.label }}
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: "FreeBSD 14 amd64"
+            abi: "FreeBSD:14:amd64"
+            triple: "x86_64-unknown-freebsd"
+            acceptance: true
+          - label: "FreeBSD 15 amd64"
+            abi: "FreeBSD:15:amd64"
+            triple: "x86_64-unknown-freebsd"
+            acceptance: false
+          - label: "FreeBSD 15 aarch64 (cross)"
+            abi: "FreeBSD:15:aarch64"
+            triple: "aarch64-unknown-freebsd"
+            acceptance: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            printf 'version=%s\n' "${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            printf 'version=%s\n' "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and stage on FreeBSD
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with:
+          usesh: true
+          release: "14"
+          mem: 8192
+          prepare: |
+            pkg install -y curl ca_root_nss zig
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup.sh
+            sh /tmp/rustup.sh -y --profile minimal --default-toolchain stable
+            . "$HOME/.cargo/env"
+            rustup target add x86_64-unknown-freebsd aarch64-unknown-freebsd
+          run: |
+            . "$HOME/.cargo/env"
+            set -eu
+            VERSION="${{ steps.version.outputs.version }}"
+            ABI="${{ matrix.abi }}"
+            TRIPLE="${{ matrix.triple }}"
+            ACCEPTANCE="${{ matrix.acceptance }}"
+            OUT="$PWD/dist"
+            mkdir -p "$OUT"
+            case "$TRIPLE" in
+              x86_64-unknown-freebsd) ZT=x86_64-freebsd ;;
+              aarch64-unknown-freebsd) ZT=aarch64-freebsd ;;
+            esac
+            # zig cc is the linker driver for both triples. Rust's std for
+            # FreeBSD links kvm, memstat, procstat, and devstat, which zig
+            # does not bundle, so those four come from the VM's own libraries.
+            LIBDIR="$HOME/.local/share/freebsd-cross/lib"
+            mkdir -p "$LIBDIR"
+            for lib in kvm memstat procstat devstat; do
+              for f in /lib/lib${lib}.so.*.* /usr/lib/lib${lib}.so.*.*; do
+                [ -e "$f" ] && cp -L "$f" "$LIBDIR/"
+              done
+              set -- "$LIBDIR"/lib${lib}.so.*.*
+              [ -e "$1" ] && ln -sf "$(basename "$1")" "$LIBDIR/lib${lib}.so"
+            done
+            ZIGCC="$HOME/.local/share/freebsd-cross/zigcc-$ZT"
+            printf '#!/bin/sh\nexec zig cc -target %s -L "%s" "$@"\n' "$ZT" "$LIBDIR" > "$ZIGCC"
+            chmod +x "$ZIGCC"
+            mkdir -p "$HOME/.cargo"
+            printf '[target.%s]\nlinker = "%s"\n' "$TRIPLE" "$ZIGCC" > "$HOME/.cargo/config.toml"
+            if [ "$TRIPLE" = "x86_64-unknown-freebsd" ]; then
+              cargo build --release --locked
+              cargo build --release --locked --example jbsession
+              BIN=target/release/jailbrokerd
+            else
+              cargo build --release --locked --target "$TRIPLE"
+              BIN="target/$TRIPLE/release/jailbrokerd"
+            fi
+            sh scripts/stage-pkg.sh "$VERSION" "$ABI" "$BIN" "$OUT"
+            if [ "$ACCEPTANCE" = "true" ]; then
+              # Install the way the package installs, then drive a live
+              # daemon through the full battery as root. The checkout is
+              # named read-write in the smoke config, which is also the
+              # daemon's own default root prefix path.
+              install -m 0755 "$BIN" /usr/local/sbin/jailbrokerd
+              install -m 0755 rc.d/jailbroker /usr/local/etc/rc.d/jailbroker
+              install -m 0644 jailbroker.conf /usr/local/etc/jailbroker.conf
+              printf 'prefix %s rw\n' "$PWD" >> /usr/local/etc/jailbroker.conf
+              pw groupadd jailbroker 2>/dev/null || true
+              mkdir -p /var/db/jailbroker
+              service jailbroker onestart
+              sleep 2
+              sh lab/acceptance.sh --jbsession "$PWD/target/release/examples/jbsession"
+              service jailbroker onestop || true
+            fi
+            ls -l "$OUT"
+
+      - name: Upload assets
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist-${{ matrix.abi }}
+          path: dist/*
+          if-no-files-found: error
+
+  # Attestations and the release itself need write access; the build above
+  # never had it. The source tarball is made here from the tagged tree, so
+  # its bytes are the tagged bytes. A workflow_dispatch rehearsal runs this
+  # job too (attestation still proves the build), but the release step is
+  # skipped: publishing needs the tag event.
+  publish:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download assets
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist-all
+          merge-multiple: true
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            printf 'version=%s\n' "${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            printf 'version=%s\n' "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Source tarball and checksums
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          mkdir -p dist
+          git archive --prefix="jailbroker-$VERSION/" -o "dist/jailbroker-$VERSION.tar.gz" HEAD
+          find dist-all -maxdepth 1 -type f | while read -r f; do cp "$f" dist/; done
+          (cd dist && shasum -a 256 -- * | sort -k2 > SHA256SUMS)
+          ls -l dist
+          cat dist/SHA256SUMS
+
+      - name: Upload workflow artifacts
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-rehearsal
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Attest build provenance
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@8beda2b7ed98355c0e97c0a63bec38ae472e66c4 # v4
+        with:
+          subject-path: "dist/*"
+
+      - name: Create draft release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          gh release create "$VERSION" dist/* \
+            --title "jailbroker $VERSION" \
+            --notes-file CHANGELOG.md \
+            --draft

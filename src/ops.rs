@@ -265,7 +265,7 @@ impl Host {
         let fstype_name = cstring("fstype", "a mount option name")?;
         let from_name = cstring("from", "a mount option name")?;
         let errmsg_name = cstring("errmsg", "a mount option name")?;
-        let mut errmsg = [0_i8; 255];
+        let mut errmsg = [0 as libc::c_char; 255];
         // The option list `nmount` reads: `fstype`, `fspath`, `from`, the caller's options,
         // then `errmsg`. Every pointer is valid until the call returns. Each string it points
         // at is owned above, and lives at least until the call ends.
@@ -722,7 +722,7 @@ fn jail_id_of(name: &str) -> Result<Option<i32>> {
 #[allow(unsafe_code)]
 fn jail_path_of(id: i32) -> Result<Option<PathBuf>> {
     let mut jid = id;
-    let mut path_buffer = [0_i8; 1024];
+    let mut path_buffer = [0 as libc::c_char; 1024];
     let mut iovecs = [
         libc::iovec {
             iov_base: c"jid".as_ptr().cast_mut().cast(),
@@ -774,8 +774,8 @@ fn jail_list() -> Result<Vec<(String, PathBuf)>> {
     let mut jails = Vec::new();
     let mut lastjid: i32 = 0;
     loop {
-        let mut name_buffer = [0_i8; 256];
-        let mut path_buffer = [0_i8; 1024];
+        let mut name_buffer = [0 as libc::c_char; 256];
+        let mut path_buffer = [0 as libc::c_char; 1024];
         let mut iovecs = [
             libc::iovec {
                 iov_base: c"lastjid".as_ptr().cast_mut().cast(),
@@ -875,8 +875,10 @@ fn mount_point_of(row: &libc::statfs) -> MountPoint {
     }
 }
 
-/// The text in a kernel string buffer of fixed size, up to its NUL.
-fn c_text(bytes: &[i8]) -> String {
+/// The text in a kernel string buffer of fixed size, up to its NUL. The
+/// buffer element is `libc::c_char`, which is `i8` on amd64 and `u8` on
+/// aarch64, so the bytes are read through casts that do not assume a sign.
+fn c_text(bytes: &[libc::c_char]) -> String {
     let text: Vec<u8> = bytes
         .iter()
         .take_while(|&&byte| byte != 0)

@@ -53,9 +53,13 @@ const LOOKUP_BUFFER_MAX: usize = 64 * 1024;
 const LOOKUP_BUFFER_START: usize = 1024;
 
 /// One `getpwnam_r` call, retried at a larger buffer when the name service needs more room.
+///
+/// The scratch buffer holds `libc::c_char` bytes, not `i8`: `c_char` is
+/// signed on amd64 and unsigned on aarch64, and `getpwnam_r`'s prototype
+/// names it. Naming `i8` here would break the aarch64 build.
 #[allow(unsafe_code)]
 fn lookup_user(name: &CString) -> Option<libc::passwd> {
-    let mut buffer = vec![0_i8; LOOKUP_BUFFER_START];
+    let mut buffer = vec![0 as libc::c_char; LOOKUP_BUFFER_START];
     loop {
         // SAFETY: `passwd` is plain integers and pointers, for which all-zero is a valid value.
         // The call fills it. `result` points at it after success, or remains null. The buffer is
@@ -75,7 +79,7 @@ fn lookup_user(name: &CString) -> Option<libc::passwd> {
             if buffer.len() >= LOOKUP_BUFFER_MAX {
                 return None;
             }
-            buffer.resize(buffer.len() * 4, 0_i8);
+            buffer.resize(buffer.len() * 4, 0 as libc::c_char);
             continue;
         }
         if code != 0 || result.is_null() {
@@ -90,7 +94,7 @@ fn lookup_user(name: &CString) -> Option<libc::passwd> {
 /// The login name of a uid, as the name service has it.
 #[allow(unsafe_code)]
 fn lookup_uid(uid: u32) -> Option<String> {
-    let mut buffer = vec![0_i8; LOOKUP_BUFFER_START];
+    let mut buffer = vec![0 as libc::c_char; LOOKUP_BUFFER_START];
     loop {
         // SAFETY: as in `lookup_user`. The struct is all-zero-valid, and the call fills it. The
         // buffer it points into is alive for the call.
@@ -109,7 +113,7 @@ fn lookup_uid(uid: u32) -> Option<String> {
             if buffer.len() >= LOOKUP_BUFFER_MAX {
                 return None;
             }
-            buffer.resize(buffer.len() * 4, 0_i8);
+            buffer.resize(buffer.len() * 4, 0 as libc::c_char);
             continue;
         }
         if code != 0 || result.is_null() {
@@ -125,7 +129,7 @@ fn lookup_uid(uid: u32) -> Option<String> {
 /// One `getgrnam_r` call, retried the way `lookup_user` is.
 #[allow(unsafe_code)]
 fn lookup_group(name: &CString) -> Option<u32> {
-    let mut buffer = vec![0_i8; LOOKUP_BUFFER_START];
+    let mut buffer = vec![0 as libc::c_char; LOOKUP_BUFFER_START];
     loop {
         // SAFETY: as in `lookup_user`. The struct is all-zero-valid, and the call fills it. The
         // buffer it points into is alive for the call.
@@ -144,7 +148,7 @@ fn lookup_group(name: &CString) -> Option<u32> {
             if buffer.len() >= LOOKUP_BUFFER_MAX {
                 return None;
             }
-            buffer.resize(buffer.len() * 4, 0_i8);
+            buffer.resize(buffer.len() * 4, 0 as libc::c_char);
             continue;
         }
         if code != 0 || result.is_null() {

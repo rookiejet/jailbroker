@@ -17,8 +17,11 @@ on:
       - "jailbroker.conf"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "deny.toml"
+      - "scripts/**"
       - ".rustfmt.toml"
       - ".github/workflows/ci.yaml"
+      - ".github/workflows/security.yaml"
   pull_request:
     paths:
       - "src/**"
@@ -30,8 +33,14 @@ on:
       - "jailbroker.conf"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "deny.toml"
+      - "scripts/**"
       - ".rustfmt.toml"
       - ".github/workflows/ci.yaml"
+      - ".github/workflows/release.yaml"
+      - ".github/workflows/security.yaml"
+  # Reusable: release.yaml runs this once per release so a tag gets exactly the gates a push gets.
+  workflow_call:
 
 permissions:
   contents: read
@@ -56,10 +65,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build, lint and test on FreeBSD
-        uses: vmactions/freebsd-vm@v1
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
         with:
           usesh: true
           mem: 8192
