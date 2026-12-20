@@ -1,0 +1,38 @@
+# cargo-deny policy for jailbroker's dependency tree.
+#
+# Runs in .github/workflows/security.yaml and via scripts/check.sh with:
+#   cargo deny check advisories bans licenses sources
+#
+# The license allowlist covers the permissive licenses in the current tree
+# (ISC for this crate, MIT/Apache-2.0/BSD/Unlicense upstream). Copyleft and
+# unknown licenses fail the check; a deliberate exception needs a reason
+# recorded here, not a silent allow. Bans deny duplicate versions and
+# wildcard version requirements; [sources] admits only the crates.io
+# registry.
+
+[advisories]
+yanked = "deny"
+unmaintained = "workspace"
+unsound = "workspace"
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+
+[licenses]
+allow = [
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "Unicode-3.0",
+    "Unlicense",
+]
+confidence-threshold = 0.8
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
