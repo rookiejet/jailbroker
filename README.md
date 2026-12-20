@@ -91,12 +91,6 @@ cargo run --example jbsession -- run plan.json
 lab/acceptance.sh --skip-restart
 ```
 
-## Clients
-
-- [meka](https://github.com/k4yt3x/meka), for which this daemon is the FreeBSD shell backend. Its
-confinement levels, `read` and `workspace`, define the request format, and its startup probe
-consumes the broker's `probe` reply.
-
 ## License
 
 ISC. The full text is in [`LICENSE`](LICENSE).

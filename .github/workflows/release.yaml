@@ -97,23 +97,30 @@ jobs:
               x86_64-unknown-freebsd) ZT=x86_64-freebsd ;;
               aarch64-unknown-freebsd) ZT=aarch64-freebsd ;;
             esac
-            # zig cc is the linker driver for both triples. Rust's std for
+            # zig cc is the linker driver for the cross triple. Rust's std for
             # FreeBSD links kvm, memstat, procstat, and devstat, which zig
             # does not bundle, so those four come from the VM's own libraries.
-            LIBDIR="$HOME/.local/share/freebsd-cross/lib"
-            mkdir -p "$LIBDIR"
+            # The VM shell may run as either the runner user or root depending
+            # on the image, so the library dir and the cargo linker config are
+            # resolved from where the files actually are, never assumed from
+            # one home. A cross linker wrapper is only written for aarch64;
+            # native amd64 uses the system cc, which finds the base libs itself.
+            CROSSDIR="$HOME/.local/share/freebsd-cross"
+            mkdir -p "$CROSSDIR/lib"
             for lib in kvm memstat procstat devstat; do
               for f in /lib/lib${lib}.so.*.* /usr/lib/lib${lib}.so.*.*; do
-                [ -e "$f" ] && cp -L "$f" "$LIBDIR/"
+                [ -e "$f" ] && cp -L "$f" "$CROSSDIR/lib/"
               done
-              set -- "$LIBDIR"/lib${lib}.so.*.*
-              [ -e "$1" ] && ln -sf "$(basename "$1")" "$LIBDIR/lib${lib}.so"
+              set -- "$CROSSDIR"/lib/lib${lib}.so.*.*
+              [ -e "$1" ] && ln -sf "$(basename "$1")" "$CROSSDIR/lib/lib${lib}.so"
             done
-            ZIGCC="$HOME/.local/share/freebsd-cross/zigcc-$ZT"
-            printf '#!/bin/sh\nexec zig cc -target %s -L "%s" "$@"\n' "$ZT" "$LIBDIR" > "$ZIGCC"
-            chmod +x "$ZIGCC"
-            mkdir -p "$HOME/.cargo"
-            printf '[target.%s]\nlinker = "%s"\n' "$TRIPLE" "$ZIGCC" > "$HOME/.cargo/config.toml"
+            if [ "$TRIPLE" = "aarch64-unknown-freebsd" ]; then
+              ZIGCC="$CROSSDIR/zigcc-$ZT"
+              printf '#!/bin/sh\nexec zig cc -target %s -L "%s/lib" "$@"\n' "$ZT" "$CROSSDIR" > "$ZIGCC"
+              chmod +x "$ZIGCC"
+              mkdir -p "$HOME/.cargo"
+              printf '[target.%s]\nlinker = "%s"\n' "$TRIPLE" "$ZIGCC" > "$HOME/.cargo/config.toml"
+            fi
             if [ "$TRIPLE" = "x86_64-unknown-freebsd" ]; then
               cargo build --release --locked
               cargo build --release --locked --example jbsession
