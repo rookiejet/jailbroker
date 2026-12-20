@@ -1,7 +1,7 @@
 # The protocol
 
 `jailbrokerd` serves one operation: running a command in a jail built from a plan. This document
-covers everything a client writer needs. It is written for anyone other than meka's author.
+covers everything a client writer needs.
 
 This daemon builds jails, and a plan is the only request it accepts. A plan that requested another
 kind of sandbox would require a second program behind the same socket.
@@ -62,7 +62,7 @@ Runs one command in a jail built from the plan.
 {"v":1,"op":"run","id":"6f2c","level":"workspace","cwd":"/usr/home/me/src/x","base":"/",
  "masks":[{"path":"/var/run","mode":"0755","owner":"root"}],
  "writable":["/usr/home/me/src/x"],
- "hidden":[{"path":"/usr/home/me/.config/meka","mode":"0700","owner":"root"}],
+ "hidden":[{"path":"/usr/home/me/.config/app","mode":"0700","owner":"root"}],
  "env":{"PATH":"/bin:/usr/bin"},
  "argv":["sh","-c","make test"]}
 ```

@@ -295,7 +295,7 @@ fn current_group() -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_string()
 }
 
-/// A plan that mounts the whole host read-only and one writable root, as meka renders one.
+/// A plan that mounts the whole host read-only and one writable root, as a client renders one.
 fn plan(level: &str, writable: &[&str]) -> Value {
     json!({
         "v": 1,

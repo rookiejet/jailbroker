@@ -2,7 +2,7 @@
 
 The operator's configuration file is `/usr/local/etc/jailbroker.conf`. Only the operator edits it.
 It specifies which host paths a plan may name, the mode each may be mounted at, and where the
-resulting trees are stored. Meka sets none of it. The daemon reads no meka configuration.
+resulting trees are stored. A client sets none of it. The daemon reads no client configuration.
 
 The file's `prefix` and `root` statements control what the daemon refuses and what the start-up
 sweep must undo. Both are settled decisions. Each section below states the decision, the cost of
@@ -124,7 +124,7 @@ line to add, so widening it is an edit rather than a lookup.
   it. The daemon does not create anything. It validates the whole plan before the root directory
   exists.
 A refused session has no jail, mount, or directory. `Probe` reports the prefix list verbatim.
-Meka gets the same fact from the reply. The failure can then be
+A client gets the same fact from the reply. The failure can then be
   predicted and warned about before any command is sent.
 
 - **`read` works under a narrow policy**, minus whatever sits under a `none` prefix. The base
@@ -142,7 +142,7 @@ Meka gets the same fact from the reply. The failure can then be
 
 - **A denial is not free.** The base descends to the denied path's parent and mounts that
   directory's siblings instead. That is the same hole a writable root cuts. A `none` prefix
-  requires several mounts. A client-side mask requires one. It is the operator's lever, not meka's.
+  requires several mounts. A client-side mask requires one. It is the operator's lever, not the client's.
   Client masks cannot do the same job.
 
 **Mount points are mounted on their own.** A base of `/` needs it. A `nullfs` mount does not cross
@@ -258,8 +258,8 @@ cannot express it, and the daemon cannot change it after the jail exists. Client
 it.
 
 - **`network inherit`** gives the jail the host's own addresses and routes. A command inside it
-  contacts the same addresses it would contact outside. This is the default. Meka's other sandbox
-  backends behave this way. A FreeBSD session matches a Linux one.
+  contacts the same addresses it would contact outside. This is the default, so a jailed command
+  matches the reach of the same command on the host.
 - **`network none`** gives the jail no address and no route. Name resolution and connections both
   fail. A command that required the network fails with an error from `fetch`, `git`, or a
   language HTTP client. That error names something in its own stack, not the empty routing table.

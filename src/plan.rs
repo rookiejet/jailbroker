@@ -2,7 +2,7 @@
 //! mounts.
 //!
 //! A run request contains the plan inline, because the client sends both as one JSON object. The
-//! fields are the same ones meka renders for its other sandbox backends. They are a read-only base
+//! fields are the ones a client renders for a sandboxed shell. They are a read-only base
 //! with masks over it. The plan also gives a working directory and writable roots, followed by the
 //! paths to hide last.
 //!
@@ -1096,32 +1096,28 @@ mod tests {
                 "src", ".config", ".ssh", ".zshrc", ".socket",
             ]);
             dirs.insert(PathBuf::from("/usr/home/example/.ssh"), vec!["agent.sock"]);
-            dirs.insert(PathBuf::from("/usr/home/example/src"), vec![
-                "meka", "notes",
-            ]);
+            dirs.insert(PathBuf::from("/usr/home/example/src"), vec!["app", "notes"]);
             dirs.insert(PathBuf::from("/usr/home/example/.config"), vec![
-                "meka", "other",
+                "app", "other",
             ]);
-            dirs.insert(PathBuf::from("/usr/home/example/src/meka"), vec![
+            dirs.insert(PathBuf::from("/usr/home/example/src/app"), vec![
                 "src",
                 "Cargo.toml",
             ]);
             dirs.insert(PathBuf::from("/usr/home/example/src/notes"), vec![]);
-            dirs.insert(PathBuf::from("/usr/home/example/.config/meka"), vec![
-                "meka.db",
+            dirs.insert(PathBuf::from("/usr/home/example/.config/app"), vec![
+                "app.db",
                 "config.toml",
             ]);
             dirs.insert(PathBuf::from("/home"), vec!["example", "other"]);
             dirs.insert(PathBuf::from("/home/example"), vec![
                 "src", ".config", ".ssh",
             ]);
-            dirs.insert(PathBuf::from("/home/example/src"), vec!["meka", "notes"]);
-            dirs.insert(PathBuf::from("/home/example/.config"), vec![
-                "meka", "other",
-            ]);
-            dirs.insert(PathBuf::from("/home/example/src/meka"), vec!["src"]);
+            dirs.insert(PathBuf::from("/home/example/src"), vec!["app", "notes"]);
+            dirs.insert(PathBuf::from("/home/example/.config"), vec!["app", "other"]);
+            dirs.insert(PathBuf::from("/home/example/src/app"), vec!["src"]);
             dirs.insert(PathBuf::from("/home/example/src/notes"), vec![]);
-            dirs.insert(PathBuf::from("/home/example/.config/meka"), vec!["meka.db"]);
+            dirs.insert(PathBuf::from("/home/example/.config/app"), vec!["app.db"]);
             dirs.insert(PathBuf::from("/var"), vec!["db", "tmp"]);
             dirs.insert(PathBuf::from("/var/tmp"), vec![]);
             dirs.insert(PathBuf::from("/tmp"), vec![]);
@@ -1258,7 +1254,7 @@ mod tests {
         RunSpec {
             id: "6f2c".to_string(),
             level: Level::Workspace,
-            cwd: PathBuf::from("/usr/home/example/src/meka"),
+            cwd: PathBuf::from("/usr/home/example/src/app"),
             base: PathBuf::from("/"),
             masks: vec![
                 MaskSpec {
@@ -1273,7 +1269,7 @@ mod tests {
                 },
             ],
             writable: vec![PathBuf::from("/usr/home/example/src")],
-            hidden: vec![mask_spec("/usr/home/example/.config/meka")],
+            hidden: vec![mask_spec("/usr/home/example/.config/app")],
             env: std::collections::BTreeMap::new(),
             argv: vec![
                 "/bin/sh".to_string(),
@@ -1292,7 +1288,7 @@ mod tests {
         RunSpec {
             id: "6f2c".to_string(),
             level: Level::Read,
-            cwd: PathBuf::from("/usr/home/example/src/meka"),
+            cwd: PathBuf::from("/usr/home/example/src/app"),
             base: PathBuf::from("/"),
             masks: Vec::new(),
             writable: Vec::new(),
@@ -1424,7 +1420,7 @@ mod tests {
         );
         assert_eq!(
             paths(&expansion, Stage::Hidden),
-            vec!["/usr/home/example/.config/meka"],
+            vec!["/usr/home/example/.config/app"],
             "the paths hidden last come after the writable roots"
         );
         let stages: Vec<Stage> = expansion
@@ -1487,7 +1483,7 @@ mod tests {
         assert!(paths(&expansion, Stage::Cwd).is_empty());
 
         let mut spec = workspace();
-        spec.cwd = PathBuf::from("/usr/home/example/src/meka");
+        spec.cwd = PathBuf::from("/usr/home/example/src/app");
         spec.masks.push(MaskSpec {
             path: PathBuf::from("/usr/home/example/src"),
             mode: "0555".to_string(),
@@ -1497,7 +1493,7 @@ mod tests {
         let expansion = prepared.expand(&Fixture::host()).unwrap();
         assert_eq!(
             paths(&expansion, Stage::Cwd),
-            vec!["/usr/home/example/src/meka"],
+            vec!["/usr/home/example/src/app"],
             "a working directory under a mask is mounted back read-only"
         );
     }
@@ -1509,7 +1505,7 @@ mod tests {
             ("/usr/home/example/src", Mode::ReadWrite),
         ]);
         let mut spec = workspace();
-        spec.hidden.push(mask_spec("/usr/home/example/src/meka"));
+        spec.hidden.push(mask_spec("/usr/home/example/src/app"));
         let error = prepare(&spec, &policy).unwrap_err();
         assert!(error.message().contains("the plan hides"), "{error}");
     }
@@ -1648,7 +1644,7 @@ mod tests {
         assert!(
             expansion
                 .clipped()
-                .contains(&PathBuf::from("/usr/home/example/src/meka")),
+                .contains(&PathBuf::from("/usr/home/example/src/app")),
             "{:?}",
             expansion.clipped()
         );
@@ -1836,7 +1832,7 @@ mod tests {
 
         let mut spec = workspace();
         spec.writable = vec![PathBuf::from("/usr/home/example/.zshrc")];
-        spec.cwd = PathBuf::from("/usr/home/example/src/meka");
+        spec.cwd = PathBuf::from("/usr/home/example/src/app");
         let error = prepare(&spec, &policy).unwrap_err();
         assert!(
             error.message().contains("writable root")
@@ -1857,7 +1853,7 @@ mod tests {
         spec.level = Level::Read;
         spec.writable.clear();
         spec.base = PathBuf::from("/usr/src");
-        spec.cwd = PathBuf::from("/usr/home/example/src/meka");
+        spec.cwd = PathBuf::from("/usr/home/example/src/app");
         let error = prepare(&spec, &policy).unwrap_err();
         assert!(
             error.message().contains("not in the jail's view"),
@@ -1912,7 +1908,7 @@ mod tests {
     #[test]
     fn a_path_that_is_not_absolute_is_refused_before_anything_else_happens() {
         let mut spec = workspace();
-        spec.cwd = PathBuf::from("src/meka");
+        spec.cwd = PathBuf::from("src/app");
         let error = spec.validate().unwrap_err();
         assert!(error.message().contains("is not absolute"), "{error}");
     }

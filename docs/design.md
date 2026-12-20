@@ -4,10 +4,11 @@ The daemon and the lab that measures it are in this repository. The first client
 separate project. This document describes the design both follow. `docs/api.md` documents the
 protocol as built, and `docs/operator.md` documents the configuration.
 
-The first client is [meka](https://github.com/k4yt3x/meka), which spawns `shell_execute` itself.
-On FreeBSD that command is this daemon. Meka's `docs/book/src/tools/shell.md` (the `FreeBSD`
-subsection) describes the jailbroker backend. Its `read` and `workspace` levels define the request
-format. Nothing here is meka-specific.
+The first client is [meka](https://github.com/rookiejet/meka), a fork of
+[k4yt3x/meka](https://github.com/k4yt3x/meka), which spawns `shell_execute` itself. On FreeBSD
+that command is this daemon. Meka's
+`docs/book/src/tools/shell.md` (the `FreeBSD` subsection) describes the jailbroker backend. Its
+`read` and `workspace` levels define the request format. Nothing here is meka-specific.
 
 ## The gap it fills
 

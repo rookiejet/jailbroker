@@ -639,8 +639,8 @@ impl Session {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            // Cancellation reaches the whole tree, the way meka kills a command it timed out: the
-            // group leader is the command itself, which `jexec` reaches by `execvp`.
+            // Cancellation reaches the whole tree, the way a client kills a command it timed out
+            // on: the group leader is the command itself, which `jexec` reaches by `execvp`.
             .process_group(0);
         command.spawn().map_err(|error| {
             Error::os(

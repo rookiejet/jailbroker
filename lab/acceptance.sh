@@ -4,7 +4,7 @@
 #
 # It needs a daemon already running as root over a socket the caller can reach, and it does not build
 # one: `docs/operator.md` has the configuration, and the rc script starts it. The plans below are the
-# ones meka renders, written out; `jbsession` is the client.
+# ones a client renders, written out; `jbsession` is the client.
 #
 # The paths it names come from the daemon's own prefix list, since the configuration is the operator's
 # and a battery that spelled out one host's directories would only fit that host. The policy does
